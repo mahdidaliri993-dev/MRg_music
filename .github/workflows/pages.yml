@@ -1,0 +1,41 @@
+name: Deploy site (GitHub Pages)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.dep.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Assemble the site
+        run: |
+          OUT="$GITHUB_WORKSPACE/_site"
+          for z in *.zip; do if [ -f "$z" ]; then unzip -q -o "$z"; fi; done
+          if [ -d mrg-music ]; then cd mrg-music; fi
+          npm install --no-audit --no-fund
+          python3 tools/prepare.py
+          mkdir -p "$OUT/app"
+          cp -R www/. "$OUT/app/"
+          cp -R site/. "$OUT/"
+          sed -i "s#__REPO__#${GITHUB_REPOSITORY}#g" "$OUT/index.html"
+          touch "$OUT/.nojekyll"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: dep
+        uses: actions/deploy-pages@v4
